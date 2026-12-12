@@ -55,32 +55,73 @@ void hook_NJSettingBizHandler_handleBizWithViewModel(NJSettingBizHandler* self, 
     orig_NJSettingBizHandler_handleBizWithViewModel(self, sel, viewModel);
 }
 
-@interface NJSettingInjectDataProvider : NSObject
 
-/// 要注入的数据
-- (NSArray<NJSettingSkullViewModel *> *)injectDatas;
+@interface NJSettingSectionHeaderViewModel : NSObject
+@property NSString* title;
+@property BOOL hideTitle;
+@property double height;
 
 @end
 
-NSArray<NJSettingSkullViewModel *>* (*orig_NJSettingInjectDataProvider_injectDatas)(NJSettingInjectDataProvider* self, SEL sel) = nil;
-NSArray<NJSettingSkullViewModel *>* hook_NJSettingInjectDataProvider_injectDatas(NJSettingInjectDataProvider* self, SEL sel) {
-    NSMutableArray* datas = [orig_NJSettingInjectDataProvider_injectDatas(self, sel) mutableCopy];
+@interface NJSettingSectionFooterViewModel : NSObject
+@property NSString* title;
+@property BOOL hideTitle;
+@property double height;
+
+@end
+
+@interface NJSettingSectionViewModel : NSObject
+
+@property NSArray* cellViewModels;
+@property NJSettingSectionHeaderViewModel* headerViewModel;
+@property NJSettingSectionFooterViewModel* footerViewModel;
+
+@end
+
+@interface NJSettingInjectDataProvider : NSObject
+
+/// 要注入的数据
+- (NSArray<NJSettingSectionViewModel *> *)settingDatas;
+
+@end
+
+
+NSArray<NJSettingSectionViewModel *>* (*orig_NJSettingInjectDataProvider_settingDatas)(NJSettingInjectDataProvider* self, SEL sel) = nil;
+NSArray<NJSettingSectionViewModel *>* hook_NJSettingInjectDataProvider_settingDatas(NJSettingInjectDataProvider* self, SEL sel) {
+    NSMutableArray* datas = [orig_NJSettingInjectDataProvider_settingDatas(self, sel) mutableCopy];
     
-    NJSettingSkullViewModel *model = [[PrivClass(NJSettingSkullViewModel) alloc] initWithBizId:NJ_SPONSOR_BLOCK_SETTING_PAGE_BIZ_ID
+    NJSettingSectionViewModel* sectionVM = [[PrivClass(NJSettingSectionViewModel) alloc] init];
+    
+    NJSettingSectionHeaderViewModel* headerVM = [[PrivClass(NJSettingSectionHeaderViewModel) alloc] init];
+    headerVM.title = @"SponsorBlock";
+    headerVM.height = 27.0;
+    headerVM.hideTitle = NO;
+
+    NJSettingSectionFooterViewModel* footerVM = [[PrivClass(NJSettingSectionFooterViewModel) alloc] init];
+    footerVM.height = 4.0;
+    
+    sectionVM.headerViewModel = headerVM;
+    sectionVM.footerViewModel = footerVM;
+    
+    NSMutableArray* settings = [NSMutableArray new];
+    
+    NJSettingSkullViewModel *smodel = [[PrivClass(NJSettingSkullViewModel) alloc] initWithBizId:NJ_SPONSOR_BLOCK_SETTING_PAGE_BIZ_ID
                                                                                  cellId:NJ_ARROW_CELL_ID
                                                                                   title:@"SponsorBlock"];
-    model.subTitle = [NJSponsorBlockSettings enabled] ? @"已启用" : @"已关闭";
+    smodel.subTitle = [NJSponsorBlockSettings enabled] ? @"已启用" : @"已关闭";
 
+    [settings addObject:smodel];
     
-    [datas insertObject:model atIndex:datas.count - 2];
     
     if(PrivClass(FLEXManager)) {
-        NJSettingSkullViewModel *model2 = [[PrivClass(NJSettingSkullViewModel) alloc] initWithBizId:NJ_OPEN_FLEX_BIZ_ID
+        NJSettingSkullViewModel *smodel2 = [[PrivClass(NJSettingSkullViewModel) alloc] initWithBizId:NJ_OPEN_FLEX_BIZ_ID
                                                                                      cellId:NJ_ARROW_CELL_ID
                                                                                       title:@"Open FLEX tool"];
-        [datas addObject:model2];
+        [settings addObject:smodel2];
     }
     
+    sectionVM.cellViewModels = settings.copy;
+    [datas insertObject:sectionVM atIndex:datas.count - 1];
     return [datas copy];
 }
 
@@ -89,8 +130,8 @@ void initSettingsHooks(void) {
                             (IMP)hook_NJSettingBizHandler_handleBizWithViewModel,
                             (IMP*)&orig_NJSettingBizHandler_handleBizWithViewModel);
     
-    JRSwizzleInstanceMethod(objc_getClass("NJSettingInjectDataProvider"), @selector(injectDatas),
-                            (IMP)hook_NJSettingInjectDataProvider_injectDatas,
-                            (IMP*)&orig_NJSettingInjectDataProvider_injectDatas);
+    JRSwizzleInstanceMethod(objc_getClass("NJSettingInjectDataProvider"), @selector(settingDatas),
+                            (IMP)hook_NJSettingInjectDataProvider_settingDatas,
+                            (IMP*)&orig_NJSettingInjectDataProvider_settingDatas);
     
 }
